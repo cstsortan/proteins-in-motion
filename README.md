@@ -3,7 +3,7 @@
 Look up any protein, see its shape the way biochemists draw it, replay research simulations of it
 moving, and pull on a small one while a molecular-dynamics engine computes the physics in your browser.
 
-![The home page: a replay of dihydrofolate reductase behind the list of tours and featured proteins](docs/home.jpg)
+![The home page: a replay of adenylate kinase behind the list of tours and featured proteins](docs/home.jpg)
 
 | | |
 |---|---|
@@ -26,14 +26,14 @@ You need:
 - **Node.js 20 or newer** (built with 23.9).
 - **Python 3.10 to 3.13**, used only to prepare data. Set `PYTHON=/path/to/python3.12` if `python3` is another version.
 - **A browser with WebGPU** for the intended look: Chrome or Edge 113+, Safari 26+. Any browser with WebGL 2 gets the fallback renderer.
-- **A network connection.** The first run downloads about 1 GB (four ATLAS archives of 220 to 340 MB each; they are deleted once converted)
-  and takes 5 to 10 minutes. Later runs skip everything already prepared and start in under a minute. Search, and any protein that is not one of the
-  featured twenty, are fetched from the public databases while you browse.
+- **A network connection.** The first run downloads the packages and roughly 150 MB of data (each simulation is read out of a much larger
+  file by range requests) and takes a few minutes. Later runs skip everything already prepared and start in under a minute. Search, and any
+  protein that is not one of the featured twenty, are fetched from the public databases while you browse.
 
-The prepared data (`public/data/`, 31 MB) is never committed. To keep the downloads somewhere you choose, and reuse them between
+The prepared data (`public/data/`, 30 MB) is never committed. To keep the downloads somewhere you choose, and reuse them between
 checkouts, set `PM_CACHE=/some/dir` before running.
 
-If an archive cannot be reached, the app still starts; that replay shows a message saying how to retry.
+If a simulation file cannot be reached, the app still starts; that replay shows a message saying how to retry.
 
 ## What is in it
 
@@ -42,7 +42,7 @@ If an archive cannot be reached, the app still starts; that replay shows a messa
 - **Twenty featured proteins** that open without a network round trip, grouped by what you can do with them.
 - **Four ways to draw a structure**: ribbon, molecular surface, ball and stick, spacefill. Colour by chain, fold, sequence position, element,
   B-factor, simulated flexibility, or AlphaFold confidence.
-- **Replays** of six research simulations (100 to 500 ns) with a timeline, five speeds and a trace of how far the structure has drifted.
+- **Replays** of six research simulations (430 to 500 ns each) with a timeline, five speeds and a trace of how far the structure has drifted.
   Helices and strands can be recomputed for every frame, so you can watch them fray.
 - **Live simulation** of six small proteins. Drag any atom to pull it with a spring; set the thermostat anywhere from 250 to 500 K.
 - **A story for every protein**: function, location in the cell and disease notes from UniProt, with links to the entry and the paper.
@@ -67,8 +67,8 @@ Real protein folding is far too slow to simulate live in a browser, and the app 
   covers small, short movements**: thermal jitter, pulling a side chain, straining a helix. Nothing in the live view folds or unfolds.
 - Live simulation treats water as a continuum (implicit solvent) rather than as molecules. That is a real approximation, chosen because it
   is what makes interactive speeds possible.
-- Replays show protein heavy atoms only, one frame per 100 ps (ATLAS) or per nanosecond (mdCATH), blended between frames. The water, ions
-  and hydrogens of the original simulations are left out.
+- Replays show protein heavy atoms only, one frame per nanosecond, blended between frames. The water, ions and hydrogens of the original
+  simulations are left out. They were run at 320 K (47 °C) or hotter, which is how the dataset was made, and each view says so.
 - Sliding a drug out of its pocket is an animation along a straight line, labelled as such. It is not docking and not a simulated binding path.
   "Polar contacts" are nitrogen and oxygen atoms within 3.5 Å: candidates for hydrogen bonds, not proof.
 - AlphaFold models are predictions. They open coloured by confidence, with a note on how to read the low-confidence parts.
@@ -85,15 +85,14 @@ Each source was checked against its own documentation and terms in December 2026
 | [RCSB Protein Data Bank](https://www.rcsb.org) | Experimental structures (BinaryCIF from `models.rcsb.org`), entry details and ligand chemistry (GraphQL at `data.rcsb.org`), full-text search (`search.rcsb.org`) | [CC0 1.0](https://www.rcsb.org/pages/usage-policy) | Fetched at runtime. The featured twenty are downloaded by the data build. |
 | [AlphaFold Protein Structure Database](https://alphafold.ebi.ac.uk) | Predicted structures and per-residue confidence (`/api/prediction/{accession}`) | CC BY 4.0. Cite Jumper et al., *Nature* 596, 583 (2021) and Varadi et al., *Nucleic Acids Res.* 52, D368 (2024). | Fetched at runtime; one featured prediction downloaded by the data build. |
 | [UniProt](https://www.uniprot.org) | Function, subcellular location and disease notes; search by name, gene and disease (REST at `rest.uniprot.org`) | CC BY 4.0. Cite The UniProt Consortium, *Nucleic Acids Res.* | Fetched at runtime; featured records downloaded by the data build. Notes are shown lightly trimmed (evidence tags removed), with a link to the entry. |
-| [mdCATH](https://huggingface.co/datasets/compsciencelab/mdCATH) | Simulations of the 434 Cro domain at 320 K and 450 K | CC BY 4.0. Mirarchi, Giorgino and De Fabritiis, *Sci. Data* 11, 1299 (2024), doi:10.1038/s41597-024-04140-z | Read by the data build with HTTP range requests and converted on your machine. |
-| [ATLAS](https://www.dsimb.inserm.fr/ATLAS) | 100 ns simulations of DHFR, FKBP12, MDM2 and the prion protein | **CC BY-NC 4.0 (non-commercial).** Vander Meersche et al., *Nucleic Acids Res.* 52, D384 (2024), doi:10.1093/nar/gkad1084 | Downloaded and converted on your machine by the data build. |
+| [mdCATH](https://huggingface.co/datasets/compsciencelab/mdCATH) | Every replay: dihydrofolate reductase, adenylate kinase, MDM2 and the prion protein at 320 K, and the 434 Cro domain at 320 K and 450 K | CC BY 4.0. Mirarchi, Giorgino and De Fabritiis, *Sci. Data* 11, 1299 (2024), doi:10.1038/s41597-024-04140-z | Read by the data build with HTTP range requests and converted on your machine: one run each, hydrogens dropped, frames fitted onto the first, repacked. |
 | [PDB-101 Molecule of the Month](https://pdb101.rcsb.org/motm) | Linked as further reading, by DOI | CC BY 4.0, RCSB PDB | Links only. No text or illustrations are copied. |
 
 **Nothing from these sources is committed to this repository**, apart from one 25 KB test fixture taken from PDB entry 1L2Y (CC0).
 
-**Before putting this on a public site**, note that the ATLAS replays are licensed for non-commercial use. A non-commercial showcase with the
-attribution above is within the licence; anything commercial needs ATLAS's permission, or those four replays removed (delete the `ATLAS` entries in
-`pipeline/prep_trajectory.py` and the matching `replay` keys in `src/data/featured.json`). The two mdCATH replays have no such restriction.
+Everything the built site contains is free to republish, commercially or not, with the credits above: CC0 and CC BY 4.0 data, and
+permissively licensed software. Replays come only from mdCATH for that reason. An earlier version used a dataset licensed for
+non-commercial use; the data build now deletes any such leftovers from `public/data/`, and the deploy check refuses a build that has one.
 
 ## Software
 
@@ -102,11 +101,38 @@ attribution above is within the licence; anything commercial needs ATLAS's permi
 | [OpenMM](https://openmm.org) 8.6.1 | The molecular-dynamics engine. There is no official WebAssembly build, so the official source is compiled here with Emscripten (see below). The data build also uses the official Python package. | MIT for everything compiled here (the API, Reference and CPU platforms); OpenMM's bundled libraries carry their own permissive licences. Its full licence text ships beside the binary as `public/engine/OPENMM-LICENSES.txt`. |
 | [Mol\*](https://molstar.org) 5.14 | Reading mmCIF, BinaryCIF and PDB files; assemblies; ribbon and molecular-surface geometry; DSSP. Official npm package. | MIT |
 | [RDKit](https://www.rdkit.org) 2026.09 | Ligand drawings, substructure matching and descriptors. Official `@rdkit/rdkit` WebAssembly build. | BSD 3-Clause |
-| [gemmi](https://gemmi.readthedocs.io), [MDTraj](https://www.mdtraj.org), h5py, NumPy | Data build only: cleaning structures, reading trajectories. | MPL 2.0, LGPL 2.1, BSD |
+| [gemmi](https://gemmi.readthedocs.io), h5py, NumPy | Data build only: cleaning structures, reading trajectories. Not part of the site. | MPL 2.0, BSD |
 | React, Vite, TypeScript, Vitest | App and tooling. | MIT, Apache 2.0 |
 | STIX Two Text, Instrument Sans | Typefaces, bundled through Fontsource. | SIL Open Font License 1.1 |
 
-This repository's own code does not have a licence file yet. Choose one before publishing.
+## Licence
+
+The code in this repository is under the [MIT licence](LICENSE). [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists every piece
+of software and data it builds on, with its licence and the credit it asks for; the licence texts that have to travel with the
+compiled engine and the RDKit binary are in `licenses/`. The build writes all of it into the site as `THIRD_PARTY_LICENSES.txt`,
+together with the licence file of each npm package that was actually bundled.
+
+## Publish it
+
+```sh
+npm run dist
+```
+
+prepares the data if needed, builds the app into `dist/` (41 MiB, 133 files) and checks that the result is complete and fits
+[Cloudflare Pages](https://developers.cloudflare.com/pages/platform/limits/): every file under 25 MiB (the largest is 7 MiB), fewer
+than 20,000 files, every featured replay and live system present, every replay under CC BY 4.0, licence notices included. Then:
+
+```sh
+npx wrangler pages deploy dist
+```
+
+`dist/` is a plain static site, so any host works if it sends two headers on every response:
+`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. Without them the browser withholds
+`SharedArrayBuffer`, and live simulation says it is unavailable; the rest of the app still works. `public/_headers` sets both for
+Cloudflare Pages (and Netlify, which reads the same file). The prepared data is served from the site itself. The calls the browser makes
+to RCSB, the AlphaFold Database and UniProt are ordinary cross-origin requests that those services allow, so they keep working on an isolated page.
+No path or address is tied to a domain. Checked with `npx wrangler pages dev dist`: isolation on, live simulation running, searches and
+remote structures loading.
 
 ## How it works
 
@@ -128,8 +154,8 @@ tests/      checks (see below)
 **Engine.** `engine/build.sh` compiles OpenMM's Reference and CPU platforms with threads, SIMD and WebAssembly exceptions, plus a small C API
 (`engine/src/pm_openmm.cpp`): create a system from OpenMM's own XML, step, read positions and energies, and tether an atom to a point with a
 spring. The app runs it in a Web Worker on up to four threads. Threads need `SharedArrayBuffer`, which browsers allow only on cross-origin
-isolated pages, so the dev and preview servers send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`.
-Any other host must send the same two headers, or live simulation reports that it is unavailable (everything else still works).
+isolated pages, so the dev and preview servers send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`,
+and `public/_headers` tells a static host to do the same (see "Publish it").
 
 Systems are parameterised by the data build with real OpenMM: AMBER ff99SB-ILDN, OBC implicit solvent, hydrogen-mass repartitioning, 4 fs
 steps, a Langevin thermostat. Each is minimised and relaxed natively, and its energy is recorded so the browser can check its own answer
@@ -140,7 +166,7 @@ source, about 1.8 GB, into `PM_CACHE`; a few minutes).
 
 **Trajectories.** `pipeline/prep_trajectory.py` superposes every frame on the first, drops hydrogens, and writes PMT1 chunks of 100 frames:
 coordinates quantised to 0.01 Å, stored as differences between frames, byte-shuffled and gzipped (`pipeline/trajformat.py`,
-`src/motion/format.ts`). A 100 ns ATLAS run of 1,268 atoms becomes 4 MB. The browser shows the first chunk at once and streams the rest.
+`src/motion/format.ts`). A 450 ns run of 1,509 atoms becomes 2.3 MB. The browser shows the first chunk at once and streams the rest.
 
 **Rendering.** Mol\* parses files and builds ribbon and surface meshes, without its own canvas. A renderer written for this project draws
 them: atoms as ray-cast sphere impostors, bonds as tubes, then ambient occlusion, outlines, depth fog and a selection halo in a deferred pass.
@@ -165,7 +191,7 @@ runs, after the data build has created `.venv`:
 - **Pipeline (8 checks)**: encode and decode within half a quantum, with no error building up across frames; superposition undoing a rigid
   motion without mirroring; drift and flexibility analysis; residue numbering.
 
-`npm run build` type-checks and builds.
+`npm run build` type-checks and builds. `npm run dist` also checks the result against the host's limits (see "Publish it").
 
 ## Limits and loose ends
 

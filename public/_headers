@@ -1,0 +1,10 @@
+# Cloudflare Pages (and compatible static hosts).
+# Live simulation runs OpenMM on threads, which need SharedArrayBuffer, which browsers
+# only allow on cross-origin isolated pages. These two headers isolate the page.
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+
+# Hashed file names: safe to cache for good.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

@@ -8,6 +8,7 @@
     "start": "bash start.sh",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "dist": "bash scripts/build-data.sh && npm run build && node scripts/check-dist.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "data": "bash scripts/build-data.sh",
@@ -31,5 +32,6 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
-  }
+  },
+  "license": "MIT"
 }

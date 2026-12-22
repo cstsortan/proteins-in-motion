@@ -5,13 +5,15 @@
   "type": "module",
   "description": "Proteins in motion: search any protein, see its shape, replay research simulations and pull on it with OpenMM running in the browser.",
   "scripts": {
+    "start": "bash start.sh",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
     "data": "bash scripts/build-data.sh",
-    "engine": "bash engine/build.sh"
+    "engine": "bash engine/build.sh",
+    "test": "vitest run && node tests/engine.check.mjs && npm run test:pipeline",
+    "test:pipeline": ".venv/bin/python -m unittest discover -s pipeline -p 'test_*.py'"
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "^5.3.1",

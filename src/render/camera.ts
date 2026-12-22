@@ -24,6 +24,8 @@ export class OrbitCamera {
     readonly proj: Mat4 = new Float32Array(16);
     near = 1;
     far = 1000;
+    /** Moves the picture within the viewport, in normalized device units (+x is right), to leave room for panels. */
+    shift: [number, number] = [0, 0];
 
     private tween: { from: CameraPose; to: CameraPose; start: number; duration: number } | null = null;
     /** Slow turntable rotation in radians per second (0 = off). */
@@ -109,17 +111,18 @@ export class OrbitCamera {
         this.aspect = aspect;
         const d = this.pose.distance;
         // Clip planes hug the scene so depth precision goes where the molecule is.
-        const offset = v3.len(v3.sub(this.pose.target, [0, 0, 0])) * 0; // target may sit off-centre; sceneRadius already covers it
-        this.near = Math.max(0.5, d - this.sceneRadius * 2.2 - offset);
+        this.near = Math.max(0.5, d - this.sceneRadius * 2.2);
         this.far = d + this.sceneRadius * 2.2 + 10;
         mat4.view(this.eye, this.pose.rotation, this.view);
         mat4.perspective(this.fovY, aspect, this.near, this.far, this.proj);
+        this.proj[8] = -this.shift[0];
+        this.proj[9] = -this.shift[1];
     }
 
     /** Ray through a point of the viewport given in normalized device coordinates (-1..1, y up). */
     ray(ndcX: number, ndcY: number): Ray {
         const tan = Math.tan(this.fovY / 2);
-        const dir = quat.rotate(this.pose.rotation, v3.normalize([ndcX * tan * this.aspect, ndcY * tan, -1]));
+        const dir = quat.rotate(this.pose.rotation, v3.normalize([(ndcX - this.shift[0]) * tan * this.aspect, (ndcY - this.shift[1]) * tan, -1]));
         return { origin: this.eye, direction: dir };
     }
 

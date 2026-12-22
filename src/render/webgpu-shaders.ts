@@ -8,8 +8,8 @@ struct Globals {
     projInfo: vec4f,   // 1/P00, 1/P11, near, far
     fog: vec4f,        // start depth, end depth, strength, outline strength
     ao: vec4f,         // small radius, large radius, intensity, pixels per unit at depth 1
-    bgCenter: vec4f,
-    bgEdge: vec4f,
+    bgCenter: vec4f,   // rgb, picture shift x (NDC)
+    bgEdge: vec4f,     // rgb, picture shift y (NDC)
     ink: vec4f,
     accent: vec4f,
     light: vec4f,      // direction towards the light in view space, pixel ratio
@@ -171,7 +171,7 @@ fn depthAt(p: vec2i) -> f32 {
 }
 fn viewPosAt(p: vec2i, depth: f32) -> vec3f {
     let ndc = vec2f((f32(p.x) + 0.5) * G.viewport.z * 2.0 - 1.0, 1.0 - (f32(p.y) + 0.5) * G.viewport.w * 2.0);
-    return vec3f(ndc * G.projInfo.xy * depth, -depth);
+    return vec3f((ndc - vec2f(G.bgCenter.w, G.bgEdge.w)) * G.projInfo.xy * depth, -depth);
 }
 `;
 
@@ -255,7 +255,9 @@ export const COMPOSITE_SHADER = GLOBALS + /* wgsl */ `
 ` + VIEW_POS + FULLSCREEN_VS + /* wgsl */ `
 fn background(uv: vec2f) -> vec3f {
     let aspect = G.viewport.x / G.viewport.y;
-    let t = length((uv - vec2f(0.5, 0.46)) * vec2f(aspect, 1.0));
+    // The glow sits behind the molecule, wherever the picture has been shifted to.
+    let center = vec2f(0.5 + G.bgCenter.w * 0.5, 0.46 - G.bgEdge.w * 0.5);
+    let t = length((uv - center) * vec2f(aspect, 1.0));
     return mix(G.bgCenter.rgb, G.bgEdge.rgb, smoothstep(0.05, 0.95, t));
 }
 
@@ -278,11 +280,14 @@ fn fs(@builtin(position) frag: vec4f) -> @location(0) vec4f {
         let q = px + offsets[i] * reach;
         nearest = min(nearest, depthAt(q));
         let size = vec2i(G.viewport.xy);
-        let other = textureLoad(albedoTex, clamp(q, vec2i(0), size - vec2i(1)), 0);
-        let otherHit = textureLoad(normalDepthTex, clamp(q, vec2i(0), size - vec2i(1)), 0).w > 0.0;
+        // The selection rim is a halo: drawn on the unselected pixels that border selected ones,
+        // so the selected atoms keep their own colours.
+        let r = clamp(px + offsets[i] * reach * 2, vec2i(0), size - vec2i(1));
+        let other = textureLoad(albedoTex, r, 0);
+        let otherHit = textureLoad(normalDepthTex, r, 0).w > 0.0;
         let mine = select(1.0, albedo.a, hit);
         let theirs = select(1.0, other.a, otherHit);
-        flagEdge = max(flagEdge, abs(mine - theirs));
+        flagEdge = max(flagEdge, step(0.5, mine) * (1.0 - step(0.5, theirs)));
     }
     // An outline is drawn on the pixel that lies behind a nearer object.
     // The threshold grows with the pixel footprint so slanted surfaces seen from afar stay clean.
@@ -309,12 +314,12 @@ fn fs(@builtin(position) frag: vec4f) -> @location(0) vec4f {
         // Grazing surfaces darken slightly, like an ink wash at the contour.
         let graze = pow(1.0 - max(dot(N, V), 0.0), 3.0);
         color *= 1.0 - 0.3 * graze;
-        if (albedo.a < 0.5) { color = mix(color, G.accent.rgb, 0.18) * 1.08; }
+        if (albedo.a < 0.5) { color = mix(color, G.accent.rgb, 0.06) * 1.06; }
         let f = clamp((nd.w - G.fog.x) / max(G.fog.y - G.fog.x, 1e-3), 0.0, 1.0);
         color = mix(color, bg, f * f * (3.0 - 2.0 * f) * G.fog.z);
     }
     color = mix(color, mix(G.ink.rgb, bg, 0.25), edge);
-    color = mix(color, G.accent.rgb, flagEdge);
+    color = mix(color, G.accent.rgb, flagEdge * 0.9);
     // Luma goes in alpha for the anti-aliasing pass.
     return vec4f(color, dot(color, vec3f(0.299, 0.587, 0.114)));
 }

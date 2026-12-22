@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import shutil
 import sys
 import zipfile
 
@@ -75,12 +77,19 @@ def analyse(frames: np.ndarray, ca: np.ndarray) -> dict:
     }
 
 
+def resseq(number: int) -> str:
+    """Residue number in the four PDB columns. Authors do number residues -1 and 0; keep those as they are."""
+    if not -999 <= number <= 9999:
+        raise ValueError(f"residue number {number} does not fit the PDB format")
+    return f"{number:4d}"
+
+
 def pdb_text(names, resnames, resids, elements, xyz, chain="A") -> str:
     lines = []
     for i, (n, rn, ri, el, p) in enumerate(zip(names, resnames, resids, elements, xyz), start=1):
         atom = n if len(n) == 4 or len(el) == 2 else " " + n
         lines.append(
-            f"ATOM  {i % 100000:5d} {atom:<4s} {rn[:3]:>3s} {chain}{ri % 10000:4d}    "
+            f"ATOM  {i % 100000:5d} {atom:<4s} {rn[:3]:>3s} {chain}{resseq(ri)}    "
             f"{p[0]:8.3f}{p[1]:8.3f}{p[2]:8.3f}  1.00  0.00          {el:>2s}"
         )
     lines.append("END")
@@ -155,6 +164,10 @@ def prep_atlas(key: str) -> None:
         "license": "CC BY-NC 4.0",
         "url": f"https://www.dsimb.inserm.fr/ATLAS/database/ATLAS/{pdb_chain}/{pdb_chain}.html",
     })
+    # Each archive is 220 to 340 MB and is not needed once the bundle exists. Kept only in a cache the user chose.
+    if "PM_CACHE" not in os.environ:
+        shutil.rmtree(work, ignore_errors=True)
+        archive.unlink(missing_ok=True)
 
 
 def prep_mdcath(key: str) -> None:
@@ -199,17 +212,30 @@ def prep_mdcath(key: str) -> None:
     })
 
 
-def main(keys: list[str]) -> None:
-    index = []
+def main(keys: list[str]) -> int:
+    """Prepare the named bundles (default: all), then index every bundle that exists. Returns the number that failed."""
+    failed = []
     for key in keys or [*MDCATH, *ATLAS]:
+        if (DATA / "traj" / key / "meta.json").exists():
+            continue
+        log(f"trajectory {key}: preparing")
+        try:
+            (prep_atlas if key in ATLAS else prep_mdcath)(key)
+        except Exception as exc:  # one unreachable archive should not cost the other replays
+            failed.append(key)
+            log(f"trajectory {key}: FAILED ({exc}). The app will run without this replay; run `npm run data` again to retry.")
+    index = []
+    for key in [*MDCATH, *ATLAS]:
         meta_path = DATA / "traj" / key / "meta.json"
         if not meta_path.exists():
-            log(f"trajectory {key}: preparing")
-            (prep_atlas if key in ATLAS else prep_mdcath)(key)
+            continue
         meta = json.loads(meta_path.read_text())
         index.append({k: meta.get(k) for k in ("key", "source", "name", "title", "pdbId", "chain", "uniprot", "temperatureK", "numAtoms", "numFrames", "frameIntervalPs", "license")})
+    (DATA / "traj").mkdir(parents=True, exist_ok=True)
     (DATA / "traj" / "index.json").write_text(json.dumps(index, indent=1))
+    log(f"trajectories: {len(index)} ready" + (f", {len(failed)} failed: {', '.join(failed)}" if failed else ""))
+    return len(failed)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    sys.exit(1 if main(sys.argv[1:]) else 0)

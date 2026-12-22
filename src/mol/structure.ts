@@ -330,9 +330,10 @@ function isLikelyIon(z: number): boolean {
 
 /**
  * The same structure with new coordinates. `xyz` is indexed like AtomTable.xyz.
+ * With `keepFold` false the result has no helix/strand assignment yet (see recomputeSecondaryStructure).
  * Only valid for plain models (no assembly), where atoms map one-to-one onto the file.
  */
-export function withCoordinates(loaded: LoadedStructure, xyz: Float32Array): Structure {
+export function withCoordinates(loaded: LoadedStructure, xyz: Float32Array, keepFold = true): Structure {
     if (!loaded.isPlainModel) throw new Error('Coordinates can only be replaced on a plain model.');
     const { model, atoms, structure } = loaded;
     const n = model.atomicHierarchy.atoms._rowCount;
@@ -363,9 +364,14 @@ export function withCoordinates(loaded: LoadedStructure, xyz: Float32Array): Str
         _dynamicPropertyData: Object.create(null),
     };
     const moved = structure.remapModel(next);
-    // Keep the fold assignment of the reference conformation: cheap, and stable from frame to frame.
-    const ss = SecondaryStructureProvider.get(structure);
-    if (ss.value) SecondaryStructureProvider.set(moved, SecondaryStructureProvider.props(structure), ss.value);
+    if (keepFold) {
+        // Keep the fold assignment of the reference conformation: cheap, and stable from frame to frame.
+        // (The provider's own set() only swaps parameters, so the stored entry is shared directly.)
+        const key = SecondaryStructureProvider.descriptor.name;
+        const source = (structure.root as unknown as { inheritedPropertyData: Record<string, unknown> }).inheritedPropertyData;
+        const destination = (moved.root as unknown as { inheritedPropertyData: Record<string, unknown> }).inheritedPropertyData;
+        if (source[key]) destination[key] = source[key];
+    }
     return moved;
 }
 
@@ -374,4 +380,21 @@ export async function recomputeSecondaryStructure(structure: Structure): Promise
     await SecondaryStructureProvider.attach(propertyContext, structure, { type: { name: 'dssp', params: SecondaryStructureProvider.defaultParams.type.map('dssp').defaultValue } } as any, true);
 }
 
-export { Column };
+/** Per-residue fold (indexed like AtomTable residues) as currently attached to the given structure. */
+export function readSecondaryStructure(loaded: LoadedStructure, structure: Structure): Uint8Array {
+    const { atoms } = loaded;
+    const out = new Uint8Array(atoms.residueCount);
+    const secondary = SecondaryStructureProvider.get(structure).value;
+    if (!secondary) return out;
+    for (const unit of structure.units) {
+        const offset = loaded.unitOffset.get(unit.id);
+        const ss = secondary.get(unit.invariantId);
+        if (offset === undefined || !ss || !Unit.isAtomic(unit)) continue;
+        const residueIndex = unit.model.atomicHierarchy.residueAtomSegments.index;
+        for (let i = 0; i < unit.elements.length; i++) {
+            const t = ss.type[ss.getIndex(residueIndex[unit.elements[i]])];
+            out[atoms.residueOf[offset + i]] = t & SS_HELIX ? SS.Helix : t & SS_BETA ? SS.Sheet : SS.Coil;
+        }
+    }
+    return out;
+}

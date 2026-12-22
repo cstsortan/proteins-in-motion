@@ -214,8 +214,8 @@ export class WebGPURenderer implements Renderer {
         // Occlusion radii follow the scene so big complexes still read as shapes.
         const broad = Math.min(16, Math.max(7, r * 0.22));
         g.set([2.6, broad, look.occlusion, 0.5 * this.height * camera.proj[5]], 44);
-        g.set([...look.backgroundCenter, 1], 48);
-        g.set([...look.backgroundEdge, 1], 52);
+        g.set([...look.backgroundCenter, camera.shift[0]], 48);
+        g.set([...look.backgroundEdge, camera.shift[1]], 52);
         g.set([...look.ink, 1], 56);
         g.set([...look.accent, 1], 60);
         const l = Math.hypot(-0.42, 0.62, 0.66);

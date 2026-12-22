@@ -10,7 +10,8 @@ import { WebGPURenderer } from '../render/webgpu';
 import { colorAtoms, dimExcept, type ColorScheme } from '../mol/colors';
 import { MolMesh, type MeshKind } from '../mol/geometry';
 import { buildSpheres, buildSticks, visibleAtoms } from '../mol/scene';
-import { AtomFlag, withCoordinates, type AtomTable, type LoadedStructure } from '../mol/structure';
+import { clearestSide } from '../mol/select';
+import { AtomFlag, readSecondaryStructure, recomputeSecondaryStructure, withCoordinates, type AtomTable, type LoadedStructure } from '../mol/structure';
 
 export type DrawStyle = 'cartoon' | 'surface' | 'ballAndStick' | 'spacefill';
 
@@ -26,6 +27,10 @@ export interface ViewOptions {
     detail: Uint8Array | null;
     /** Atoms rimmed in the accent colour. */
     emphasis: Uint8Array | null;
+    /** Atom pairs joined by a dashed line (polar contacts). */
+    contacts: Uint32Array | null;
+    /** Work out helices and strands again for every moved frame, so a ribbon can melt. */
+    refold: boolean;
 }
 
 export interface Hover {
@@ -41,7 +46,7 @@ export interface GrabHandlers {
     end(): void;
 }
 
-const DEFAULT_OPTIONS: ViewOptions = { style: 'cartoon', scheme: 'chain', showHydrogens: false, residueFlexibility: null, focus: null, detail: null, emphasis: null };
+const DEFAULT_OPTIONS: ViewOptions = { style: 'cartoon', scheme: 'chain', showHydrogens: false, residueFlexibility: null, focus: null, detail: null, emphasis: null, contacts: null, refold: false };
 const MAX_PIXEL_RATIO = 2;
 
 export class Viewer {
@@ -56,6 +61,8 @@ export class Viewer {
     onFrame: (now: number, dtSeconds: number) => void = () => undefined;
     onBusy: (message: string | null) => void = () => undefined;
     onInteract: () => void = () => undefined;
+    /** Called about once a second with the display frame rate. */
+    onStats: (framesPerSecond: number) => void = () => undefined;
     grab: GrabHandlers | null = null;
 
     private rgb: Uint8Array = new Uint8Array(0);
@@ -74,6 +81,8 @@ export class Viewer {
     private resizeObserver: ResizeObserver | null = null;
     private tether: { atom: number; target: Vec3 } | null = null;
     private disposed = false;
+    private statFrames = 0;
+    private statSince = performance.now();
 
     static async create(canvas: HTMLCanvasElement, prefer: 'webgpu' | 'webgl2' = 'webgpu'): Promise<Viewer> {
         const viewer = new Viewer(canvas);
@@ -104,6 +113,12 @@ export class Viewer {
             if (this.disposed) return;
             const dt = Math.min(0.1, (now - (this.lastTime || now)) / 1000);
             this.lastTime = now;
+            this.statFrames++;
+            if (now - this.statSince >= 1000) {
+                this.onStats((this.statFrames * 1000) / (now - this.statSince));
+                this.statFrames = 0;
+                this.statSince = now;
+            }
             this.onFrame(now, dt);
             if (this.camera.tick(now, dt)) this.dirty = true;
             if (this.dirty) {
@@ -208,7 +223,11 @@ export class Viewer {
                 if (wantsMesh === 'surface') this.onBusy('Computing the molecular surface…');
             }
             try {
-                const moved = this.isMoved ? withCoordinates(loaded, this.xyz) : loaded.structure;
+                let moved = loaded.structure;
+                if (this.isMoved) {
+                    moved = withCoordinates(loaded, this.xyz, !this.options.refold);
+                    if (this.options.refold) await recomputeSecondaryStructure(moved);
+                }
                 const buffer = await this.mesh!.update(this.rgb, emphasis, moved);
                 if (generation !== this.generation) return;
                 this.renderer.setMesh(buffer);
@@ -240,9 +259,38 @@ export class Viewer {
             sticks = buildSticks(atoms, this.xyz, this.rgb, selection, this.stickBuffer);
             this.stickBuffer = sticks;
         }
+        if (this.options.contacts?.length) sticks = this.withContacts(sticks, this.options.contacts);
         if (this.tether) ({ spheres, sticks } = this.withTether(spheres, sticks));
         this.renderer.setSpheres(spheres);
         this.renderer.setCylinders(sticks);
+    }
+
+    /** Dashed lines between pairs of atoms, in ink. */
+    private withContacts(sticks: CylinderBuffer | null, pairs: Uint32Array): CylinderBuffer {
+        const DASHES = 4;
+        const n = sticks?.count ?? 0, extra = (pairs.length / 2) * DASHES;
+        const data = new Float32Array((n + extra) * 8), colors = new Uint8Array((n + extra) * 4);
+        if (sticks) {
+            data.set(sticks.data.subarray(0, n * 8));
+            colors.set(sticks.colors.subarray(0, n * 4));
+        }
+        const [r, g, b] = this.renderer.look.ink.map(c => Math.round(c * 255));
+        const { xyz } = this;
+        let k = n;
+        for (let p = 0; p < pairs.length; p += 2) {
+            const a = pairs[p] * 3, c = pairs[p + 1] * 3;
+            for (let d = 0; d < DASHES; d++, k++) {
+                // Each dash covers the first 55% of its slot, leaving a gap before the next.
+                const t0 = (d + 0.225) / DASHES, t1 = (d + 0.775) / DASHES;
+                for (let axis = 0; axis < 3; axis++) {
+                    data[k * 8 + axis] = xyz[a + axis] + (xyz[c + axis] - xyz[a + axis]) * t0;
+                    data[k * 8 + 4 + axis] = xyz[a + axis] + (xyz[c + axis] - xyz[a + axis]) * t1;
+                }
+                data[k * 8 + 3] = 0.075;
+                colors.set([r, g, b, 255], k * 4);
+            }
+        }
+        return { count: n + extra, data, colors };
     }
 
     /** The line between a grabbed atom and the pointer, drawn in the accent colour. */
@@ -269,13 +317,13 @@ export class Viewer {
     // ---- motion -------------------------------------------------------------------
 
     /** Replace the coordinates (replay frame or live simulation step). Cheap; call every frame. */
-    setCoordinates(xyz: Float32Array): void {
+    setCoordinates(xyz: Float32Array, moveRibbon = true): void {
         if (!this.loaded || xyz.length !== this.xyz.length) return;
         this.xyz = xyz;
         this.moved = true;
         this.uploadAtoms();
         this.dirty = true;
-        if (this.mesh && this.meshKind === 'cartoon') this.moveMesh();
+        if (moveRibbon && this.mesh && this.meshKind === 'cartoon') this.moveMesh();
     }
 
     /** Back to the reference coordinates of the loaded structure. */
@@ -293,7 +341,9 @@ export class Viewer {
         const loaded = this.loaded!, mesh = this.mesh!, generation = this.generation;
         if (!loaded.isPlainModel) return;
         this.meshMoving = true;
-        mesh.update(this.rgb, this.options.emphasis, withCoordinates(loaded, this.xyz))
+        const moved = withCoordinates(loaded, this.xyz, !this.options.refold);
+        const ready = this.options.refold ? recomputeSecondaryStructure(moved).then(() => this.adoptFold(readSecondaryStructure(loaded, moved))) : Promise.resolve();
+        ready.then(() => mesh.update(this.rgb, this.options.emphasis, moved))
             .then((buffer: MeshBuffer) => {
                 if (generation === this.generation && this.mesh === mesh) {
                     this.renderer.setMesh(buffer);
@@ -308,6 +358,16 @@ export class Viewer {
                     this.moveMesh();
                 }
             });
+    }
+
+    /** Take a freshly computed helix/strand assignment as the current one, and recolour if colours depend on it. */
+    private adoptFold(residueSS: Uint8Array): void {
+        const { atoms } = this.loaded!;
+        atoms.residueSS.set(residueSS);
+        if (this.options.scheme !== 'structure') return;
+        const base = colorAtoms(atoms, 'structure');
+        this.rgb = this.options.focus ? dimExcept(base, this.options.focus) : base;
+        this.uploadAtoms();
     }
 
     setTether(atom: number, target: Vec3 | null): void {
@@ -337,11 +397,16 @@ export class Viewer {
      * A pose that looks at a set of atoms from outside the molecule, so the view is not
      * blocked by the rest of the protein.
      */
-    poseFor(mask: Uint8Array, padding = 1.6): CameraPose | null {
+    poseFor(mask: Uint8Array, padding = 1.6, from?: Vec3): CameraPose | null {
         const bounds = this.boundsOf(mask);
         if (!bounds || !this.loaded) return null;
-        const outward = v3.sub(bounds.center, this.loaded.atoms.center);
-        const rotation: Quat = v3.len(outward) > 1.5 ? quat.lookAlong(v3.scale(outward, -1), quat.rotate(this.camera.pose.rotation, [0, 1, 0])) : this.camera.pose.rotation;
+        // `from` is the side to look from (e.g. the open mouth of a pocket). Otherwise: for a small part of
+        // the molecule, whichever side hides it least; for most of the molecule, straight out from the centre.
+        let outward = from ?? v3.sub(bounds.center, this.loaded.atoms.center);
+        let chosen = 0;
+        for (let i = 0; i < mask.length; i++) chosen += mask[i];
+        if (!from && chosen < mask.length * 0.35) outward = clearestSide(this.xyz, mask, bounds.center, bounds.radius, v3.len(outward) > 0.5 ? outward : [0, 0, 1]);
+        const rotation: Quat = v3.len(outward) > 0.5 ? quat.lookAlong(v3.scale(outward, -1), quat.rotate(this.camera.pose.rotation, [0, 1, 0])) : this.camera.pose.rotation;
         return { target: bounds.center, rotation, distance: this.camera.distanceToFit(Math.max(6, bounds.radius) * padding) };
     }
 
@@ -391,7 +456,7 @@ export class Viewer {
         let grabAnchor: Vec3 = [0, 0, 0];
 
         canvas.addEventListener('pointerdown', event => {
-            canvas.setPointerCapture(event.pointerId);
+            try { canvas.setPointerCapture(event.pointerId); } catch { /* not a live pointer (scripted event) */ }
             pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
             this.onInteract();
             if (pointers.size === 2) {

@@ -31,7 +31,8 @@ vec3 shade(vec3 albedo, float flag, vec3 N, vec3 P) {
     vec3 color = albedo * (ambient * (0.55 + 0.45 * facing) + vec3(0.66) * wrap * wrap);
     color += vec3(pow(max(dot(N, normalize(L + V)), 0.0), 36.0) * 0.07);
     color *= 1.0 - 0.45 * pow(1.0 - facing, 3.0);
-    if (flag < 0.5) color = mix(color, uAccent, 0.45);
+    // No halo pass in the fallback: selected atoms are tinted instead.
+    if (flag < 0.5) color = mix(color, uAccent, 0.4);
     float f = clamp((-P.z - uFog.x) / max(uFog.y - uFog.x, 1e-3), 0.0, 1.0);
     return mix(color, background(gl_FragCoord.xy * uViewport.zw), f * f * (3.0 - 2.0 * f) * uFog.z);
 }

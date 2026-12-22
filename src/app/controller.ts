@@ -127,7 +127,7 @@ interface OpenOptions {
     keepTour?: boolean;
 }
 
-const HOME_BACKDROPS: Target[] = [{ kind: 'replay', id: 'atlas-3dau_A' }, { kind: 'pdb', id: '4HHB' }];
+const HOME_BACKDROPS: Target[] = [{ kind: 'replay', id: 'mdcath-1ak2A00-320' }, { kind: 'pdb', id: '4HHB' }];
 const UNDOCK_DISTANCE = 17;
 
 export class App {

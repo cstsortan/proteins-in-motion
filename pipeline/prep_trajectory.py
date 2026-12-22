@@ -1,9 +1,11 @@
 """Turn research molecular-dynamics trajectories into the streamed PMT1 format.
 
-Sources (downloaded here, on your machine, and never committed):
-  ATLAS   https://www.dsimb.inserm.fr/ATLAS  (CC BY-NC 4.0)  100 ns, CHARMM36m, explicit water
+Source (read here, on your machine, and never committed):
   mdCATH  https://huggingface.co/datasets/compsciencelab/mdCATH  (CC BY 4.0)
           up to 500 ns per run at 320-450 K, CHARMM22*, explicit water
+
+Every replay comes from mdCATH because its licence lets anyone reuse the data with credit,
+so the prepared bundles can be published with the site.
 
 Output per trajectory, under public/data/traj/<key>/:
   meta.json       provenance, timing, per-frame RMSD and radius of gyration, per-residue RMSF
@@ -11,40 +13,31 @@ Output per trajectory, under public/data/traj/<key>/:
   chunk-NNN.pmt   coordinates, see trajformat.py
 
 Hydrogens are dropped (the viewer does not draw them in replays), every frame is
-superposed on the first one by its alpha carbons, and frames are thinned to `stride`.
+superposed on the first one by its alpha carbons.
 """
 from __future__ import annotations
 
-import io
 import json
-import os
 import shutil
 import sys
-import zipfile
 
 import numpy as np
 
-from common import DATA, download, log
+from common import DATA, log
 from trajformat import DEFAULT_QUANTUM, encode_chunk
 
 CHUNK_FRAMES = 100
-
-ATLAS = {
-    # key: (pdb_chain, replicate, display name)
-    "atlas-2ppp_A": ("2ppp_A", 1, "FKBP12"),
-    "atlas-1i4m_A": ("1i4m_A", 1, "Prion protein"),
-    "atlas-3dau_A": ("3dau_A", 1, "Dihydrofolate reductase"),
-    "atlas-3lbl_A": ("3lbl_A", 1, "MDM2"),
-}
-ATLAS_STRIDE = 10  # 10 ps frames -> 100 ps
 
 MDCATH = {
     # key: (domain, temperature K, replica, display name)
     "mdcath-2croA00-320": ("2croA00", 320, 0, "434 Cro protein at 320 K"),
     "mdcath-2croA00-450": ("2croA00", 450, 0, "434 Cro protein at 450 K"),
+    "mdcath-1u71A00-320": ("1u71A00", 320, 0, "Human dihydrofolate reductase"),
+    "mdcath-1ak2A00-320": ("1ak2A00", 320, 0, "Adenylate kinase"),
+    "mdcath-2ruhA00-320": ("2ruhA00", 320, 0, "MDM2 with a tethered inhibitor peptide"),
+    "mdcath-1e1gA00-320": ("1e1gA00", 320, 0, "Human prion protein"),
 }
 
-ATLAS_CITATION = "Vander Meersche Y, Cretin G, Gheeraert A, Gelly JC, Galochkina T. ATLAS: protein flexibility description from atomistic molecular dynamics simulations. Nucleic Acids Res. 2024;52(D1):D384-D392. doi:10.1093/nar/gkad1084"
 MDCATH_CITATION = "Mirarchi A, Giorgino T, De Fabritiis G. mdCATH: A Large-Scale MD Dataset for Data-Driven Computational Biophysics. Sci Data 11, 1299 (2024). doi:10.1038/s41597-024-04140-z"
 
 
@@ -123,53 +116,6 @@ def write_bundle(key: str, frames: np.ndarray, topology_pdb: str, ca: np.ndarray
     log(f"{key}: {frames.shape[0]} frames x {frames.shape[1]} atoms -> {size:.1f} MB in {len(chunks)} chunks")
 
 
-def prep_atlas(key: str) -> None:
-    import mdtraj as md
-
-    pdb_chain, replicate, name = ATLAS[key]
-    archive = download(f"https://www.dsimb.inserm.fr/ATLAS/api/ATLAS/protein/{pdb_chain}", f"atlas_{pdb_chain}_protein.zip", timeout=1800)
-    info = json.loads(download(f"https://www.dsimb.inserm.fr/ATLAS/api/ATLAS/metadata/{pdb_chain}", f"atlas_{pdb_chain}_metadata.json").read_text())[pdb_chain]
-    work = archive.parent / f"atlas_{pdb_chain}"
-    work.mkdir(exist_ok=True)
-    xtc, pdb = f"{pdb_chain}_prod_R{replicate}_fit.xtc", f"{pdb_chain}.pdb"
-    with zipfile.ZipFile(archive) as z:
-        for member in (xtc, pdb):
-            if not (work / member).exists():
-                z.extract(member, work)
-    traj = md.load(str(work / xtc), top=str(work / pdb), stride=ATLAS_STRIDE)
-    heavy = traj.topology.select("element != H")
-    traj = traj.atom_slice(heavy)
-    top = traj.topology
-    ca = top.select("name CA")
-    frames = kabsch_superpose(traj.xyz.astype(np.float64) * 10.0, traj.xyz[0].astype(np.float64) * 10.0, ca)
-    atoms = list(top.atoms)
-    topology = pdb_text(
-        [a.name for a in atoms], [a.residue.name for a in atoms], [a.residue.resSeq for a in atoms],
-        [a.element.symbol.upper() for a in atoms], frames[0] - frames[0].mean(axis=0), chain=pdb_chain.split("_")[1][:1],
-    )
-    write_bundle(key, frames, topology, ca, {
-        "source": "ATLAS",
-        "name": name,
-        "title": info.get("protein_name", name),
-        "pdbId": pdb_chain.split("_")[0].upper(),
-        "chain": pdb_chain.split("_")[1],
-        "uniprot": info.get("UniProt"),
-        "organism": info.get("organism"),
-        "replicate": replicate,
-        "temperatureK": 300,
-        "forceField": "CHARMM36m, explicit TIP3P water",
-        "frameIntervalPs": float(traj.timestep),
-        "sourceFrameIntervalPs": float(traj.timestep) / ATLAS_STRIDE,
-        "citation": ATLAS_CITATION,
-        "license": "CC BY-NC 4.0",
-        "url": f"https://www.dsimb.inserm.fr/ATLAS/database/ATLAS/{pdb_chain}/{pdb_chain}.html",
-    })
-    # Each archive is 220 to 340 MB and is not needed once the bundle exists. Kept only in a cache the user chose.
-    if "PM_CACHE" not in os.environ:
-        shutil.rmtree(work, ignore_errors=True)
-        archive.unlink(missing_ok=True)
-
-
 def prep_mdcath(key: str) -> None:
     import fsspec
     import h5py
@@ -181,12 +127,12 @@ def prep_mdcath(key: str) -> None:
     with fs.open(url, block_size=4 << 20) as remote, h5py.File(remote, "r") as h5:
         group = h5[domain]
         elements = np.array([e.decode() for e in group["element"][:]])
-        resnames = [r.decode() for r in group["resname"][:]]
+        # CHARMM names histidine by where its hydrogens sit (HSD, HSE, HSP). Hydrogens are dropped here, so it is plain HIS.
+        resnames = ["HIS" if r in (b"HSD", b"HSE", b"HSP") else r.decode() for r in group["resname"][:]]
         resids = group["resid"][:]
         names = [line[12:16].strip() for line in group["pdbProteinAtoms"][()].decode().splitlines() if line.startswith("ATOM")]
         run = group[str(temperature)][str(replica)]
         coords = run["coords"][:].astype(np.float64)
-        dssp = ["".join(c.decode() for c in row) for row in run["dssp"][:]]
     heavy = np.flatnonzero(elements != "H")
     names = [names[i] for i in heavy]
     ca = np.array([i for i, n in enumerate(names) if n == "CA"])
@@ -205,7 +151,6 @@ def prep_mdcath(key: str) -> None:
         "forceField": "CHARMM22*, explicit TIP3P water",
         "frameIntervalPs": 1000.0,
         "sourceFrameIntervalPs": 1000.0,
-        "dssp": dssp,
         "citation": MDCATH_CITATION,
         "license": "CC BY 4.0",
         "url": "https://huggingface.co/datasets/compsciencelab/mdCATH",
@@ -215,17 +160,23 @@ def prep_mdcath(key: str) -> None:
 def main(keys: list[str]) -> int:
     """Prepare the named bundles (default: all), then index every bundle that exists. Returns the number that failed."""
     failed = []
-    for key in keys or [*MDCATH, *ATLAS]:
+    # public/data/traj is published with the site, so it holds the listed bundles and nothing else
+    # (an earlier version of this script built replays from a source that is not free to republish).
+    for stale in (DATA / "traj").glob("*"):
+        if stale.is_dir() and stale.name not in MDCATH:
+            log(f"trajectory {stale.name}: no longer listed, removing")
+            shutil.rmtree(stale)
+    for key in keys or MDCATH:
         if (DATA / "traj" / key / "meta.json").exists():
             continue
         log(f"trajectory {key}: preparing")
         try:
-            (prep_atlas if key in ATLAS else prep_mdcath)(key)
-        except Exception as exc:  # one unreachable archive should not cost the other replays
+            prep_mdcath(key)
+        except Exception as exc:  # one unreachable file should not cost the other replays
             failed.append(key)
             log(f"trajectory {key}: FAILED ({exc}). The app will run without this replay; run `npm run data` again to retry.")
     index = []
-    for key in [*MDCATH, *ATLAS]:
+    for key in MDCATH:
         meta_path = DATA / "traj" / key / "meta.json"
         if not meta_path.exists():
             continue

@@ -3,7 +3,7 @@ import { decodeChunk, type Chunk } from './format';
 
 export interface TrajectoryMeta {
     key: string;
-    source: 'ATLAS' | 'mdCATH';
+    source: 'mdCATH';
     name: string;
     title: string;
     pdbId: string;
@@ -27,8 +27,6 @@ export interface TrajectoryMeta {
     rgyr: number[];
     /** Per residue: C-alpha root-mean-square fluctuation (angstroms). */
     rmsf: number[];
-    /** Per frame DSSP string (mdCATH only). */
-    dssp?: string[];
 }
 
 export type TrajectoryIndexEntry = Pick<TrajectoryMeta, 'key' | 'source' | 'name' | 'title' | 'pdbId' | 'chain' | 'uniprot' | 'temperatureK' | 'numAtoms' | 'numFrames' | 'frameIntervalPs' | 'license'>;

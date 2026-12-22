@@ -74,7 +74,11 @@ def main() -> int:
             (OUT / f"{acc}.uniprot.json").write_text(json.dumps(results[0]))
     log(f"featured: {len(accessions)} UniProt records")
 
-    files = sorted(p.name for p in OUT.iterdir() if p.name != "index.json")
+    wanted = {f"{p.lower()}{ext}" for p in pdb_ids for ext in (".bcif", ".entry.json")} | {f"AF-{a}{ext}" for a in predictions for ext in (".bcif", ".json")} | {f"{a}.uniprot.json" for a in accessions}
+    for stale in OUT.iterdir():
+        if stale.name not in wanted:  # left over from an earlier featured list
+            stale.unlink()
+    files = sorted(p.name for p in OUT.iterdir())
     (OUT / "index.json").write_text(json.dumps(files))
     log(f"featured: {len(files)} files, {sum((OUT / f).stat().st_size for f in files) / 1e6:.1f} MB")
     return 0

@@ -1,0 +1,9 @@
+# Data pipeline (build-time only; nothing here ships to the browser)
+numpy>=2.0
+openmm>=8.2
+gemmi>=0.7
+mdtraj>=1.10
+h5py>=3.11
+fsspec>=2024.6
+aiohttp>=3.9
+requests>=2.31

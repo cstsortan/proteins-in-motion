@@ -1,0 +1,33 @@
+{
+  "name": "protein-motion",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Proteins in motion: search any protein, see its shape, replay research simulations and pull on it with OpenMM running in the browser.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "data": "bash scripts/build-data.sh",
+    "engine": "bash engine/build.sh"
+  },
+  "dependencies": {
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource-variable/stix-two-text": "^5.3.1",
+    "@rdkit/rdkit": "^2026.9.3",
+    "molstar": "^5.14.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@webgpu/types": "^0.1.74",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

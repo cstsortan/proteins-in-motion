@@ -134,6 +134,18 @@ to RCSB, the AlphaFold Database and UniProt are ordinary cross-origin requests t
 No path or address is tied to a domain. Checked with `npx wrangler pages dev dist`: isolation on, live simulation running, searches and
 remote structures loading.
 
+### Visit counting
+
+The built page (not the development server) loads [Umami](https://umami.is) from the author's own server to count visits. It sets no
+cookies. Besides visits it counts four actions by name: a protein opened, a replay played, a live simulation pulled, a tour started.
+A featured protein is reported by its name in the featured list; any other protein only as "other", and search text is never sent.
+The page address is reported without its `#/...` part for the same reason. If the script is blocked, nothing else changes.
+
+The tag is added by `visitCounter` in `vite.config.ts` and reports only from `proteins.tsortanidis.app`, so a copy served from
+anywhere else stays silent. **If you publish your own copy, remove that plugin or point it at your own counter.** One thing to keep
+if you do: the page is cross-origin isolated, so a script from another origin needs `crossorigin="anonymous"` and a server that
+answers with `Access-Control-Allow-Origin`. `npm run dist` fails if the attribute is missing.
+
 ## How it works
 
 ```
@@ -182,9 +194,10 @@ npm test
 
 runs, after the data build has created `.venv`:
 
-- **Vitest (16 checks)**: the trajectory decoder against a chunk written by the Python encoder; a structure file through to atom table,
+- **Vitest (19 checks)**: the trajectory decoder against a chunk written by the Python encoder; a structure file through to atom table,
   bonds, secondary structure, sphere, stick and ribbon buffers, including moving the ribbon; selections, pocket detection and camera
-  placement; search ranking; the featured list and tours; the replay clock.
+  placement; search ranking; the featured list and tours; the replay clock; that visit counting names only featured proteins and
+  cannot break the page.
 - **Engine (8 checks, `node tests/engine.check.mjs`)**: energy conservation over 20 ps on both platforms; the WebAssembly energy of a real
   protein against native OpenMM (within 10⁻¹¹ kJ/mol on the scalar platform, 10⁻³ on the SIMD one); 10 ps at 300 K staying at temperature
   without blowing up; a pull tether moving its atom and releasing cleanly. The protein checks are skipped, with a message, if the data has not been built.

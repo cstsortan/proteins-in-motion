@@ -56,8 +56,39 @@ const emitLicences: Plugin = {
     },
 };
 
+/**
+ * The published site counts visits with Umami on the author's own server: no cookies, and the page
+ * address it reports is cut down to the site itself (no "#/..." part, so not which protein). Four
+ * actions are counted by name in src/app/visits.ts.
+ *
+ * The tag goes into the built page only, so running the project on your own machine contacts
+ * nobody, and `data-domains` keeps a copy served from any other address from reporting. Remove this
+ * plugin, or change the three values, if you publish your own copy.
+ *
+ * The page is cross-origin isolated (see `isolation` above), so a script from another origin loads
+ * only when it is requested with CORS: hence `crossorigin`. The server answers with
+ * Access-Control-Allow-Origin: *.
+ */
+const visitCounter: Plugin = {
+    name: 'visit-counter',
+    apply: 'build',
+    transformIndexHtml: () => [{
+        tag: 'script',
+        injectTo: 'head',
+        attrs: {
+            defer: true,
+            crossorigin: 'anonymous',
+            src: 'https://umami-837106632898.us-central1.run.app/app.js',
+            'data-website-id': '697cfe13-a0eb-469f-81ce-1918f2d5017e',
+            'data-domains': 'proteins.tsortanidis.app',
+            'data-exclude-search': 'true',
+            'data-exclude-hash': 'true',
+        },
+    }],
+};
+
 export default defineConfig({
-    plugins: [react(), collectPackages, emitLicences],
+    plugins: [react(), collectPackages, emitLicences, visitCounter],
     server: { headers: isolation, port: 5173 },
     preview: { headers: isolation, port: 5173 },
     worker: { format: 'es', plugins: () => [collectPackages] },

@@ -40,6 +40,9 @@ the AlphaFold Protein Structure Database (CC BY 4.0) and UniProt (CC BY 4.0). Th
 each result. [PDB-101 Molecule of the Month](https://pdb101.rcsb.org/motm) (CC BY 4.0, RCSB PDB) is linked as further reading;
 no text or pictures are copied from it.
 
+The published site also loads a visit counter, [Umami](https://umami.is) (MIT), from the author's own server. It is not in this
+repository and not in the built files: the built page only refers to it. It sets no cookies. See "Visit counting" in the README.
+
 ### What this repository contains
 
 - `tests/fixtures/1l2y-model1.pdb`: the first model of PDB entry 1L2Y (CC0 1.0).

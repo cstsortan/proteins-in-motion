@@ -18,6 +18,7 @@ import { ReplayClock, Trajectory, type TrajectoryMeta } from '../motion/player';
 import { easeInOut } from '../render/math';
 import { createStore } from '../ui/store';
 import { Viewer, type DrawStyle } from '../viewer/viewer';
+import { count, openedLabel } from './visits';
 
 export type Provenance = 'still' | 'predicted' | 'replay' | 'live';
 
@@ -187,6 +188,7 @@ export class App {
         if (kind === 'tour' && tourById(parts[1])) return this.startTour(parts[1], Math.max(0, (parseInt(parts[2]) || 1) - 1));
         if ((kind === 'pdb' || kind === 'af' || kind === 'replay' || kind === 'live') && parts[1]) {
             const target = { kind: kind === 'af' ? 'alphafold' : kind, id: kind === 'pdb' || kind === 'af' ? parts[1].toUpperCase() : parts[1] } as Target;
+            count('protein-opened', { id: openedLabel(target), kind: target.kind });
             await this.open(target, options);
             const wanted = params.get('ligand');
             if (wanted) {
@@ -329,6 +331,7 @@ export class App {
             });
 
             if (trajectory) this.beginReplay(trajectory, options.ambient ?? false);
+            if (trajectory && !options.ambient) count('replay-played', { id: target.id }); // a replay starts playing as it opens
             if (system) void this.beginLive(system, token);
             void this.describe(token, subject.pdbId, uniprot, target);
         } catch (error) {
@@ -491,9 +494,12 @@ export class App {
         };
         simulation.onError = message => this.patchLive({ status: 'failed', message });
         const { atoms } = this.loaded!;
+        let pulled = false;
         this.viewer.grab = {
             start: (atom, target) => {
                 if (this.store.get().live?.status !== 'running') return false;
+                if (!pulled) count('live-pulled', { id: system.key }); // once for each simulation, not for each drag
+                pulled = true;
                 this.grabbed = this.order ? this.order[atom] : atom;
                 simulation.pull(this.grabbed, target);
                 this.patchLive({ grabbing: describeAtom(atoms, atom), message: null });
@@ -607,6 +613,7 @@ export class App {
     async startTour(id: string, step = 0): Promise<void> {
         const tour = tourById(id);
         if (!tour) return;
+        count('tour-started', { id: tour.id });
         this.store.set({ tour: { tour, step: -1 }, page: 'view' });
         await this.showTourStep(Math.min(step, tour.steps.length - 1));
     }

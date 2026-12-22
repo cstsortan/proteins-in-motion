@@ -33,6 +33,12 @@ need('engine/OPENMM-LICENSES.txt', "OpenMM's licence, which must travel with the
 need('LICENSE.txt', 'the licence of this project');
 need('THIRD_PARTY_LICENSES.txt', 'notices required by the bundled software and data');
 if (existsSync(join(dist, '_headers')) && !/Cross-Origin-Embedder-Policy:\s*require-corp/.test(readFileSync(join(dist, '_headers'), 'utf8'))) problems.push('_headers does not set Cross-Origin-Embedder-Policy');
+// The visit counter comes from another origin. On an isolated page the browser blocks it unless it is requested with CORS.
+if (existsSync(join(dist, 'index.html'))) {
+    const counter = readFileSync(join(dist, 'index.html'), 'utf8').match(/<script[^>]*data-website-id[^>]*>/)?.[0];
+    if (!counter) problems.push('index.html has no visit counter (see visitCounter in vite.config.ts)');
+    else if (!/\scrossorigin\b/.test(counter)) problems.push('the visit counter script has no crossorigin attribute, so the isolated page would block it');
+}
 
 // Every replay and live system the featured list promises must be in the build.
 const featured = JSON.parse(readFileSync(join(root, 'src/data/featured.json'), 'utf8'));

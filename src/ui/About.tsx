@@ -62,6 +62,11 @@ export function About() {
                     The code written for this site is under the MIT licence.
                     {import.meta.env.PROD && <> The notices and licence texts of everything it builds on are in <a href="THIRD_PARTY_LICENSES.txt" target="_blank" rel="noreferrer">one file</a>.</>}
                 </p>
+                {import.meta.env.PROD && <p>
+                    This site counts visits, and four actions: opening a protein, playing a replay, pulling on a live simulation and starting a tour.
+                    It uses no cookies. For a protein outside the featured list it records only that one was opened, not which, and it never records what you search for.
+                    The counter is <a href="https://umami.is" target="_blank" rel="noreferrer">Umami</a>, running on the author's own server.
+                </p>}
 
                 <h3>Other limits worth knowing</h3>
                 <ul>

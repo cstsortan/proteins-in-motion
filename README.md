@@ -27,7 +27,7 @@ You need:
 - **Python 3.10 to 3.13**, used only to prepare data. Set `PYTHON=/path/to/python3.12` if `python3` is another version.
 - **A browser with WebGPU** for the intended look: Chrome or Edge 113+, Safari 26+. Any browser with WebGL 2 gets the fallback renderer.
 - **A network connection.** The first run downloads the packages and roughly 150 MB of data (each simulation is read out of a much larger
-  file by range requests) and takes a few minutes. Later runs skip everything already prepared and start in under a minute. Search, and any
+  file by range requests) and takes about five minutes. Later runs skip everything already prepared and start in under a minute. Search, and any
   protein that is not one of the featured twenty, are fetched from the public databases while you browse.
 
 The prepared data (`public/data/`, 30 MB) is never committed. To keep the downloads somewhere you choose, and reuse them between

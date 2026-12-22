@@ -3,7 +3,7 @@
 #   md/        six small proteins parameterised for the in-browser OpenMM engine
 #   traj/      research trajectories from mdCATH (CC BY 4.0), repacked into the streamed PMT1 format
 #   featured/  structures and UniProt notes for the featured proteins, so they open without the network
-# Safe to run again: finished outputs are skipped. First run: about 1 GB of downloads, 5 to 10 minutes.
+# Safe to run again: finished outputs are skipped. First run: about 150 MB of downloads, five minutes.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

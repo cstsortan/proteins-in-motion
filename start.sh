@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One command: install, build the data, build the app and serve it at http://localhost:5173
+# One command: install, build the data, build the app and serve it (http://localhost:5173, or the next free port)
 #   ./start.sh          production build (what to show people)
 #   ./start.sh --dev    development server with hot reload
 set -euo pipefail
@@ -18,5 +18,6 @@ if [ "${1:-}" = "--dev" ]; then
 fi
 echo "[start] building the app"
 npm --prefix "$ROOT" run build
-echo "[start] open http://localhost:5173 in Chrome, Edge or Safari (WebGPU), or any browser with WebGL 2"
+echo "[start] starting the server. Open the address it prints below (http://localhost:5173 unless that port is taken)"
+echo "[start] in Chrome, Edge or Safari for WebGPU, or any browser with WebGL 2."
 exec npm --prefix "$ROOT" run preview

@@ -17,7 +17,8 @@ moving, and pull on a small one while a molecular-dynamics engine computes the p
 ```
 
 That one command installs the JavaScript dependencies, creates a Python environment, downloads and
-prepares the data, builds the app and serves it at <http://localhost:5173>. `npm start` does the same.
+prepares the data, builds the app and serves it at <http://localhost:5173> (or the next free port; the address is printed).
+`npm start` does the same.
 Use `./start.sh --dev` for a development server with hot reload.
 
 You need:
@@ -26,7 +27,7 @@ You need:
 - **Python 3.10 to 3.13**, used only to prepare data. Set `PYTHON=/path/to/python3.12` if `python3` is another version.
 - **A browser with WebGPU** for the intended look: Chrome or Edge 113+, Safari 26+. Any browser with WebGL 2 gets the fallback renderer.
 - **A network connection.** The first run downloads about 1 GB (four ATLAS archives of 220 to 340 MB each; they are deleted once converted)
-  and takes 5 to 10 minutes. Later runs skip everything already prepared and start in seconds. Search, and any protein that is not one of the
+  and takes 5 to 10 minutes. Later runs skip everything already prepared and start in under a minute. Search, and any protein that is not one of the
   featured twenty, are fetched from the public databases while you browse.
 
 The prepared data (`public/data/`, 31 MB) is never committed. To keep the downloads somewhere you choose, and reuse them between

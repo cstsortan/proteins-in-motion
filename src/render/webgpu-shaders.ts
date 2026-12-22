@@ -261,6 +261,12 @@ fn background(uv: vec2f) -> vec3f {
     return mix(G.bgCenter.rgb, G.bgEdge.rgb, smoothstep(0.05, 0.95, t));
 }
 
+// Half a level of fixed noise (interleaved gradient noise, Jimenez 2014). Without it the 8-bit
+// target turns the soft background gradient into visible rings.
+fn dither(p: vec2f) -> f32 {
+    return fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715)))) - 0.5;
+}
+
 @fragment
 fn fs(@builtin(position) frag: vec4f) -> @location(0) vec4f {
     let px = vec2i(frag.xy);
@@ -320,6 +326,7 @@ fn fs(@builtin(position) frag: vec4f) -> @location(0) vec4f {
     }
     color = mix(color, mix(G.ink.rgb, bg, 0.25), edge);
     color = mix(color, G.accent.rgb, flagEdge * 0.9);
+    color += vec3f(dither(frag.xy) / 255.0);
     // Luma goes in alpha for the anti-aliasing pass.
     return vec4f(color, dot(color, vec3f(0.299, 0.587, 0.114)));
 }

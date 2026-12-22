@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "data": "bash scripts/build-data.sh",
     "engine": "bash engine/build.sh",
-    "test": "vitest run && node tests/engine.check.mjs && npm run test:pipeline",
+    "test": "vitest run && node tests/engine.check.mjs && npm run test:pipeline && npm run test:phone",
+    "test:phone": "node tests/mobile.check.mjs",
     "test:pipeline": ".venv/bin/python -m unittest discover -s pipeline -p 'test_*.py'"
   },
   "dependencies": {

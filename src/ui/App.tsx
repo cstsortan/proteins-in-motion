@@ -13,6 +13,7 @@ export function App() {
     const [fatal, setFatal] = useState<string | null>(null);
     const page = useStore(app.store, s => s.page);
     const phase = useStore(app.store, s => s.phase);
+    const touring = useStore(app.store, s => s.tour !== null);
 
     useEffect(() => {
         app.attach(canvas.current!).catch(error => setFatal((error as Error).message));
@@ -32,7 +33,7 @@ export function App() {
     }, []);
 
     return (
-        <div className="app" data-page={page}>
+        <div className="app" data-page={page} data-tour={touring || undefined}>
             <canvas ref={canvas} className="stage" aria-label="Three-dimensional view of the molecule. Drag to rotate, scroll to zoom, shift-drag to pan." />
             {page === 'home' ? <Home /> : phase !== 'error' && <><Identity /><Side /><Dock /></>}
             <header className="bar">
@@ -45,6 +46,15 @@ export function App() {
             <About />
         </div>
     );
+}
+
+/** Beside the pointer, on the side that has more room, so the label never leaves the screen. */
+function beside({ x, y }: { x: number; y: number }): React.CSSProperties {
+    const { clientWidth, clientHeight } = document.documentElement;
+    return {
+        ...(x > clientWidth / 2 ? { right: clientWidth - x + 14 } : { left: x + 14 }),
+        ...(y > clientHeight - 64 ? { bottom: clientHeight - y + 14 } : { top: y + 14 }),
+    };
 }
 
 function Overlays({ fatal }: { fatal: string | null }) {
@@ -69,7 +79,7 @@ function Overlays({ fatal }: { fatal: string | null }) {
                 </div>
             )}
             {busy && <div className="busy" role="status">{busy}</div>}
-            {hover && <div className="hover-label" style={{ left: hover.x, top: hover.y }}>{hover.label}</div>}
+            {hover && <div className="hover-label" style={beside(hover)}>{hover.label}</div>}
             {renderer && phase === 'ready' && page === 'home' && (
                 <div className="hud">
                     {atoms.toLocaleString()} atoms at {fps} frames per second, drawn with {renderer === 'webgpu' ? 'WebGPU' : 'WebGL 2, the fallback renderer'}

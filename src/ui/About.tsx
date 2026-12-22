@@ -14,9 +14,11 @@ export function About() {
 
     return (
         <dialog ref={dialog} className="about" onClose={() => app.store.set({ about: false })} onClick={event => { if (event.target === dialog.current) app.store.set({ about: false }); }}>
-            <div className="about-body">
-                <button className="button quiet about-close" onClick={() => app.store.set({ about: false })}>Close</button>
+            <header className="about-head">
                 <h2>What is real here, and what is not</h2>
+                <button className="button quiet" onClick={() => app.store.set({ about: false })}>Close</button>
+            </header>
+            <div className="about-body">
 
                 <h3>Four kinds of picture</h3>
                 <p><span className="mark mark-still">Still</span> An experimental structure from the Protein Data Bank. It is a measurement, averaged over billions of molecules, frozen at one moment. Nothing moves.</p>

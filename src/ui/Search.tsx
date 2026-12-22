@@ -42,6 +42,10 @@ export function Search({ autoFocus = false }: { autoFocus?: boolean }) {
         else if (event.key === 'Escape') setOpen(false);
     };
     const showPanel = open && query.trim().length >= 2 && results !== null && results.query === query.trim();
+    // In the one-column layout the results would open below the fold, behind a phone's keyboard: bring the field to the top.
+    useEffect(() => {
+        if (showPanel && matchMedia('(max-width: 820px), (max-height: 520px)').matches) root.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }, [showPanel]);
 
     return (
         <div className="search" ref={root}>
@@ -49,7 +53,7 @@ export function Search({ autoFocus = false }: { autoFocus?: boolean }) {
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.6" /><path d="M10.5 10.5 14 14" strokeLinecap="round" /></svg>
                 <input
                     type="search" value={query} autoFocus={autoFocus} spellCheck={false} autoComplete="off"
-                    placeholder="Search by protein, gene, disease or PDB ID"
+                    placeholder="Protein, gene, disease or PDB ID"
                     aria-label="Search proteins" role="combobox" aria-expanded={showPanel} aria-controls="search-results" aria-activedescendant={ordered[active] ? `hit-${active}` : undefined}
                     onChange={event => { setQuery(event.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={onKeyDown}
                 />

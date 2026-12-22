@@ -203,13 +203,21 @@ runs, after the data build has created `.venv`:
   without blowing up; a pull tether moving its atom and releasing cleanly. The protein checks are skipped, with a message, if the data has not been built.
 - **Pipeline (8 checks)**: encode and decode within half a quantum, with no error building up across frames; superposition undoing a rigid
   motion without mirroring; drift and flexibility analysis; residue numbering.
+- **Phone layout (34 states at four screen sizes, `npm run test:phone`)**: opens every screen and state in headless Chrome as a touch
+  phone at 360x780, 390x844, 430x932 and 844x390 and fails if the page is wider than the screen, if any element or text runs outside
+  its box or is cut off, if controls overlap, or if a control is smaller than 44 by 44 pixels. It includes made-up names, identifiers
+  and addresses with no spaces in them, which must wrap. Needs Chrome (set `CHROME` to its path if it is not found). Several states
+  ask RCSB, UniProt or the AlphaFold Database, so it needs a network connection; the three that open a structure the site does not ship
+  are skipped, with a message, when RCSB does not answer. `--shots <folder>` saves a picture of each state.
 
 `npm run build` type-checks and builds. `npm run dist` also checks the result against the host's limits (see "Publish it").
 
 ## Limits and loose ends
 
 - Verified in headless Chrome with WebGPU on an Apple M1 Pro, at 1440 by 900. Safari, Firefox and Windows have not been tried.
-- There are layout rules for narrow screens, but they have not been checked on a phone. Treat this as a desktop app for now.
+- On a phone or any small window the page becomes one column: molecule, transport, then the text (a phone on its side keeps the
+  molecule on the left). That layout is checked in Chrome's phone emulation only, not on a real phone, and not with the on-screen
+  keyboard open.
 - Surfaces of very large assemblies (above 60,000 atoms) use a coarser Gaussian surface and take a few seconds to build.
 - Search needs the network and depends on the public APIs staying as they are. Results are cached for the session only.
 - The engine build is pinned to one Emscripten version and has only been run on macOS.

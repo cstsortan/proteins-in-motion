@@ -22,6 +22,9 @@ import { count, openedLabel } from './visits';
 
 export type Provenance = 'still' | 'predicted' | 'replay' | 'live';
 
+/** The same condition as the small-screen rules in styles.css. */
+const ONE_COLUMN = matchMedia('(max-width: 820px), (max-height: 520px)');
+
 export interface RelatedLink {
     kind: Provenance | 'tour';
     label: string;
@@ -154,12 +157,18 @@ export class App {
     /** Engine index of the atom being pulled, or -1. */
     private grabbed = -1;
 
+    /** On the start page the molecule stands to the right of the text, unless the layout is one column (see styles.css). */
+    private homeShift(): [number, number] {
+        return ONE_COLUMN.matches ? [0, 0] : [0.4, 0.02];
+    }
+
     async attach(canvas: HTMLCanvasElement): Promise<void> {
         const params = new URLSearchParams(location.search);
         this.viewer = await Viewer.create(canvas, params.get('renderer') === 'webgl' ? 'webgl2' : 'webgpu');
         this.store.set({ renderer: this.viewer.renderer.kind });
         this.viewer.onFrame = (_now, dt) => this.tick(dt);
         this.viewer.onBusy = busy => this.store.set({ busy });
+        ONE_COLUMN.addEventListener('change', () => { if (this.store.get().page === 'home') this.viewer.camera.shift = this.homeShift(); });
         this.viewer.onStats = fps => this.store.set({ fps: Math.round(fps) });
         this.viewer.onInteract = () => { this.viewer.camera.autoRotate = 0; };
         this.viewer.onHover = hover => {
@@ -314,7 +323,7 @@ export class App {
             this.scratch = new Float32Array(atoms.count * 3);
             const flexibility = trajectory && trajectory.meta.rmsf.length === atoms.residueCount ? trajectory.meta.rmsf : null;
             const { camera } = this.viewer;
-            camera.shift = options.ambient ? [0.4, 0.02] : [0, 0];
+            camera.shift = options.ambient ? this.homeShift() : [0, 0];
             await this.viewer.show(loaded, { style, scheme, residueFlexibility: flexibility });
             if (token !== this.loadToken) return;
             camera.autoRotate = options.ambient ? 0.1 : 0;
